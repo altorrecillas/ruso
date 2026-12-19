@@ -1,0 +1,25 @@
+{
+  "name": "Кириллица Экспресс · Aprende el alfabeto ruso",
+  "short_name": "Кириллица",
+  "description": "Aprende a leer, escribir y pronunciar el alfabeto cirílico ruso viajando en el Transiberiano, y después ruso de nivel A1 (temario del ТРКИ / TORFL). Hecho para hispanohablantes.",
+  "id": "./",
+  "start_url": "./index.html#/viaje",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0B1E3F",
+  "theme_color": "#0B1E3F",
+  "lang": "es",
+  "categories": ["education", "games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-192-maskable.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Reto del día", "url": "./index.html#/reto", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Conversor", "url": "./index.html#/conversor", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Ruso para CRAs", "url": "./index.html#/central/guion", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

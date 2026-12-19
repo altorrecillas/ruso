@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Кириллица Экспресс · Aprende el alfabeto ruso</title>
+  <meta name="description" content="Aprende a leer, escribir y pronunciar el alfabeto cirílico ruso viajando en el Transiberiano, y después ruso de nivel A1 (temario del ТРКИ / TORFL). Hecho para hispanohablantes: niveles, reto diario, escritura con el dedo y voz rusa. Funciona sin conexión.">
+  <meta name="theme-color" content="#0B1E3F">
+  <meta name="color-scheme" content="dark">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="icons/icon-64.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Кириллица">
+  <meta property="og:title" content="Кириллица Экспресс">
+  <meta property="og:description" content="El alfabeto ruso, estación a estación, de Moscú a Vladivostok.">
+  <meta property="og:image" content="icons/icon-512.png">
+  <link rel="preload" href="assets/fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/golos.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/fx.css">
+<link rel="stylesheet" href="css/extra.css">
+</head>
+<body>
+  <div class="sky" aria-hidden="true"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
+  <canvas id="snow" aria-hidden="true"></canvas>
+  <main id="app" tabindex="-1"></main>
+  <nav id="tabs" aria-label="Secciones"></nav>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="version" aria-label="Versión del juego"></div>
+  <noscript><p class="noscript">Кириллица Экспресс necesita JavaScript activado.</p></noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "name": "kirillitsa-express",
+  "private": true,
+  "type": "module",
+  "description": "Juego para aprender a leer y escribir el alfabeto cirílico (ruso). Sin compilación: sirve la carpeta por HTTP."
+}
