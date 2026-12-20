@@ -113,14 +113,14 @@ unit('sergiev', {
     Здра'вствуйте, я Ива'н. | Buenos días, soy Iván.`,
   fill: `
     [Меня'/Я/Мне] зову'т А'нна. | Me llamo Anna. | Literalmente es «a mí me llaman Anna»: por eso va <b class="cy">меня́</b>, no <b class="cy">я</b>.
-    [Как/Что/Кто] тебя' зову'т? | ¿Cómo te llamas? | En ruso se pregunta «¿cómo te llaman?»: <b class="cy">как</b>.
-    Я [из/в/на] Испа'нии. | Soy de España. | «De» un sitio es <b class="cy">из</b>.
+    [Как/Ты/Из] тебя' зову'т? | ¿Cómo te llamas? | En ruso se pregunta «¿cómo te llaman?»: <b class="cy">как</b>.
+    Я [из/как/ты] Испа'нии. | Soy de España. | «De» un sitio es <b class="cy">из</b>.
     [Здра'вствуйте/Приве'т], Ива'н Петро'вич! | ¡Buenos días, Iván Petróvich! | Con nombre y patronímico se habla de usted: <b class="cy">здра́вствуйте</b>.
     О'чень [прия'тно/спаси'бо/пожа'луйста]. | Encantado. Mucho gusto. | Al conocer a alguien se dice <b class="cy">о́чень прия́тно</b>: «muy agradable».`,
   order: `
     Меня' зову'т А'нна. | я
-    Я из Испа'нии. | в
-    Как тебя' зову'т? | что | Тебя' как зову'т?`,
+    Я из Испа'нии. | ты
+    Как тебя' зову'т? | ты | Тебя' как зову'т?`,
   notes: [
     { t: 'Tú y usted: ты y вы', p: `<p>Con amigos, familia y niños se habla de <b class="cy">ты</b> (tú). Con desconocidos, gente mayor o en una tienda, de <b class="cy">вы</b> (usted). <b class="cy">Вы</b> también es «vosotros».</p>
       <div class="chips">{приве'т|hola (de tú)}{здра'вствуйте|hola (de usted)}{Как тебя' зову'т?|¿cómo te llamas?}{Как вас зову'т?|¿cómo se llama usted?}</div>` },
@@ -136,6 +136,7 @@ unit('pereslavl', {
     э'то | esto · esto es | 👉
     кто | ¿quién? | ❓
     что | ¿qué? | ❔
+    вот | aquí está | 👇
     дом | casa | 🏠 | m
     кни'га | libro | 📕 | f
     окно' | ventana | 🪟 | n
@@ -154,6 +155,7 @@ unit('pereslavl', {
     Э'то мой дом. | Esta es mi casa.
     Э'то моя' маши'на. | Este es mi coche.
     Э'то моё письмо'. | Esta es mi carta.
+    Вот мой дом. | Aquí está mi casa.
     Э'то Анто'н. Он студе'нт. | Este es Antón. Es estudiante.`,
   fill: `
     Э'то [моя'/мой/моё] кни'га. | Este es mi libro. | <b class="cy">кни́га</b> acaba en -а: es femenina (она) → <b class="cy">моя́</b>.
@@ -435,7 +437,7 @@ unit('tver', {
     Я люблю' [ры'бу/ры'ба/ры'бе]. | Me encanta el pescado. | Lo que quieres o te gusta, si acaba en -а, pasa a <b>-у</b>: <b class="cy">ры́ба → ры́бу</b>.
     Да'йте, пожа'луйста, [во'ду/вода'/воде']. | Deme agua, por favor. | <b class="cy">вода́ → во́ду</b>.
     Мы [хоти'м/хо'чет/хочу'] суп. | Queremos sopa. | <b class="cy">мы хоти́м</b>.
-    Мой ко'фе [холо'дный/холо'дная/холо'дное]. | Mi café está frío. | ¡Ojo! <b class="cy">ко́фе</b> es masculino, aunque acabe en -е.`,
+    Э'то [хоро'ший/хоро'шая/хоро'шее] ко'фе. | Es un buen café. | ¡Ojo! <b class="cy">ко́фе</b> es masculino, aunque acabe en -е: <b class="cy">хоро́ший ко́фе</b>.`,
   order: `
     Я хочу' чай. | хо'чет
     Я люблю' ры'бу. | ры'ба
@@ -480,7 +482,7 @@ unit('novgorod', {
   fill: `
     Я в [магази'не/магази'н/магази'на]. | Estoy en la tienda. | Para decir dónde: <b>-е</b>, <b class="cy">в магази́не</b>.
     Мы на [вокза'ле/вокза'л]. | Estamos en la estación. | <b class="cy">на вокза́ле</b>.
-    Извини'те, [где/куда'] апте'ка? | Perdone, ¿dónde está la farmacia? | <b class="cy">где</b> = dónde (estar); <b class="cy">куда́</b> = adónde (ir).
+    Извини'те, [где/кто/что] апте'ка? | Perdone, ¿dónde está la farmacia? | Para preguntar dónde está algo, <b class="cy">где</b>: <b class="cy">Где апте́ка?</b>
     Он живёт в [гости'нице/гости'ница]. | Vive en un hotel. | <b class="cy">гости́ница → в гости́нице</b>.
     Где [остано'вка/остано'вке/остано'вку] авто'буса? | ¿Dónde está la parada del autobús? | Lo que se busca va tal cual, sin cambiar el final: <b class="cy">остано́вка</b>.`,
   order: `

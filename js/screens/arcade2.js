@@ -8,7 +8,7 @@ import { h, $, $$, esc, ru, icon } from '../core/ui.js';
 import { say, sfx, vibrate, stopVoice, preload } from '../core/audio.js';
 import { burstAt } from '../core/fx.js';
 import { Rng } from '../core/rng.js';
-import { genderTip } from '../game/build.js';
+import { genderTip, sentencePool } from '../game/build.js';
 import { gameHead, endCard, playedGame } from './arcade.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -213,16 +213,23 @@ export function renderGender(root) {
 }
 
 // ---------------------------------------------------------------- Frases contrarreloj
-// Montar frases del curso con sus palabras, contra el reloj. Salen las frases de las lecciones que ya has hecho.
+// Montar frases del curso con sus palabras, contra el reloj. Solo salen frases que ya se te han enseñado en una lección.
 export function renderSentences(root) {
   const S = store.S;
   const TOTAL = 90;
   const doneU = A1_UNITS.filter((u) => store.done(u));
-  const units = doneU.length ? doneU : A1_UNITS.slice(0, 1);
-  const all = units.flatMap((u) => COURSE[u].order);
+  const all = sentencePool();
+  if (all.length < 3) {
+    // sin frases aprendidas no hay juego: se dice por qué y por dónde seguir, en vez de preguntar lo que nadie ha enseñado
+    root.replaceChildren(h(`<div class="screen arcade sent">${gameHead('Frases contrarreloj')}
+      <div class="g-wait card"><span class="gw-ic">${icon('chat')}</span><h2>Este juego se juega con tus frases</h2>
+        <p>${doneU.length ? 'Las frases de tus lecciones de ruso todavía no te las he presentado una a una. Repite una lección (ahora empieza enseñándotelas) y vuelve.' : 'Aquí montas en ruso las frases de las lecciones del segundo viaje. Termina la primera, «Се́ргиев Поса́д», y se abre.'}</p>
+        <a class="btn primary" href="#/">Ir al mapa</a></div></div>`));
+    return {};
+  }
   const el = h(`<div class="screen arcade sent">${gameHead('Frases contrarreloj', `<span class="g-time">${TOTAL}</span><span class="g-score">0</span>`)}
     <div class="xp-bar"><i></i></div>
-    <p class="sn-note">${doneU.length ? `Frases de tus ${doneU.length} ${doneU.length === 1 ? 'lección' : 'lecciones'} de ruso` : 'Frases de la primera lección de ruso: cuando avances en el viaje, saldrán las tuyas'}</p>
+    <p class="sn-note">Frases de tus ${doneU.length} ${doneU.length === 1 ? 'lección' : 'lecciones'} de ruso</p>
     <div class="sn-stage">
       <p class="sn-es"></p>
       <div class="oline sn-line" aria-live="polite"></div>

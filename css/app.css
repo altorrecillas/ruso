@@ -358,7 +358,7 @@ body.can-install .install-card { display: flex; }
 .opts.letters .opt, .opts.sounds .opt { flex-direction: column; gap: 0; }
 .opts.letters kbd, .opts.sounds kbd { position: absolute; left: 8px; top: 8px; }
 .opts.sounds .opt span { font: 700 26px var(--f-display); }
-.opts.words .opt { justify-content: center; font-size: 22px; min-height: 64px; }
+.opts.words .opt { justify-content: center; text-align: center; font-size: 22px; min-height: 64px; line-height: 1.2; }
 .opts.words .opt .cy, .opts.list .opt .cy { color: var(--cobalto); }
 .opts.list .opt .cy { font-size: 20px; }
 .opts.meanings .opt { flex-direction: column; justify-content: center; text-align: center; gap: 2px; min-height: 96px; font-size: 15px; line-height: 1.25; }
@@ -765,7 +765,8 @@ body.can-install .install-card { display: flex; }
 .opts.gender { grid-template-columns: repeat(3, 1fr); }
 .opts.gender .opt .cy { font-size: 24px; }
 .opts.gender .opt small { font-size: 13px; color: var(--tinta-2); }
-.pairs.wp .pc .cy { font-size: 19px; }
+.pairs.wp .pc { padding: 6px 8px; }
+.pairs.wp .pc .cy { font-size: 19px; line-height: 1.2; text-wrap: balance; }
 .pairs.wp .pc.es { font: 600 15px/1.2 var(--f-body); padding: 6px 8px; }
 .oline { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 8px; min-height: 104px; margin: 16px 0 14px; padding: 10px 0;
   background: repeating-linear-gradient(transparent 0 47px, #C9D5F0 47px 49px); }

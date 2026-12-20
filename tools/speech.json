@@ -2022,6 +2022,12 @@
   "voice": "m"
  },
  {
+  "key": "vot_moj_dom",
+  "text": "Вот мой дом.",
+  "kind": "phrase",
+  "voice": "m"
+ },
+ {
   "key": "ehto_anton_on_student",
   "text": "Э́то Анто́н. Он студе́нт.",
   "kind": "phrase",
@@ -2952,8 +2958,8 @@
   "voice": "m"
  },
  {
-  "key": "moj_kofe_holodnyj",
-  "text": "Мой ко́фе холо́дный.",
+  "key": "ehto_horoshij_kofe",
+  "text": "Э́то хоро́ший ко́фе.",
   "kind": "phrase",
   "voice": "m"
  },

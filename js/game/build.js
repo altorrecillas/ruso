@@ -6,6 +6,7 @@ import { Rng, seedFrom } from '../core/rng.js';
 import { S, dueScore, knownLetters, dayKey, done } from '../core/store.js';
 import { translit, vowelsIn, stressOf, plain } from '../core/text.js';
 import { COURSE, A1_UNITS, sentenceTiles, tileKey } from '../data/course.js';
+import { seen } from './taught.js';
 
 const isSign = (L) => L.kind === 'signo';
 const uniq = (a) => [...new Set(a)];
@@ -17,6 +18,41 @@ const ABC = () => WORDS.filter(isAbc);
 let NOPT = 4;
 let TIER = 2;
 const tierOf = (idx) => (idx <= 1 ? 0 : idx <= 8 ? 1 : 2);
+
+// ---------------------------------------------------------------- enseñar antes de preguntar
+// Nunca se pregunta el significado de algo que no se haya presentado antes en una tarjeta (ver taught.js).
+// Tarjeta de presentación: palabras o frases con cómo se leen, qué significan y su audio.
+const card = (ws, kind) => ({ type: 'vocab', ws: ws.map((w) => w.id), kind });
+// en controles y repasos, la pregunta de significado se reserva para las palabras que sí se han enseñado
+function seat(words, kinds, can) {
+  const yes = words.filter(can), rest = words.filter((w) => !can(w));
+  const out = words.map((_, i) => (kinds[i % kinds.length] === 'meaning' && yes.length ? yes.shift() : null));
+  rest.push(...yes);
+  return out.map((w) => w || rest.shift());
+}
+// Red de seguridad: recorre un plan ya montado y, si aun así queda una pregunta sobre algo que no se ha presentado
+// (ni otro día ni antes en el mismo plan), le pone delante su tarjeta. Si todo está bien montado no hace nada:
+// tools/check_taught.mjs comprueba que «net.fixed» se queda en cero.
+export const net = { fixed: 0 };
+function needs(it) {
+  if (it.type === 'word_meaning') return it.guess ? [] : [it.w];
+  if (it.type === 'es_ru' || (it.type === 'order' && it.mode === 'es') || (it.type === 'choice' && it.kind === 'number')) return [it.w];
+  if (it.type === 'wpairs') return it.ws;
+  return [];
+}
+function enforce(items) {
+  const here = new Set();
+  const out = [];
+  for (const it of items) {
+    if (it.type === 'vocab') it.ws.forEach((id) => here.add(id));
+    const miss = needs(it).filter((id) => !here.has(id) && !seen(WORDS[id]));
+    if (miss.length) { net.fixed++; miss.forEach((id) => here.add(id)); out.push(card(miss.map((id) => WORDS[id]), 'catchup')); }
+    out.push(it);
+  }
+  return out;
+}
+// las tarjetas, delante; las preguntas, mezcladas detrás
+const cardsFirst = (items, r) => [...items.filter((it) => it.type === 'vocab'), ...r.shuffle(items.filter((it) => it.type !== 'vocab'))];
 
 // ---------------------------------------------------------------- opciones
 function letterOptions(L, pool, r, n = NOPT, { noSigns = false } = {}) {
@@ -130,7 +166,7 @@ function pickWords(known, fresh, r, n, filter = () => true) {
 
 // reparte los ejercicios de palabras entre los tipos
 const KIND_RANK = { translit: 1, meaning: 2, build: 3, listen: 4, dictation: 5 };
-function wordExercises(words, pool, known, r, kinds, { sorted = false } = {}) {
+function wordExercises(words, pool, known, r, kinds, { sorted = false, can = seen } = {}) {
   const readableAll = ABC().filter((w) => !w.phrase && readable(w, known));
   const items = [];
   // de fácil a difícil: primero leer, luego entender, escribir y, al final, oír y escribir lo que oyes
@@ -138,6 +174,7 @@ function wordExercises(words, pool, known, r, kinds, { sorted = false } = {}) {
   words.forEach((w, i) => {
     let k = kinds[i % kinds.length];
     if (k === 'meaning' && (!w.emoji || w.tags.includes('fn')) && TIER < 2) k = 'translit'; // las palabras abstractas («так», «тот»), mejor solo leerlas al principio
+    if (k === 'meaning' && !can(w)) k = 'translit'; // lo que no se ha enseñado se lee, pero no se pregunta qué significa
     if (k === 'translit') items.push(ex.wordTranslit(w, pool, readableAll, r));
     else if (k === 'meaning') items.push(ex.wordMeaning(w, readableAll, r));
     else if (k === 'listen') items.push(ex.listenWord(w, readableAll, r));
@@ -176,12 +213,15 @@ function lettersLesson(st, idx, r, replay) {
   if (st.id === 'krasnoyarsk') for (const pair of r.sample(SYLLABLES.slice(0, 5), 2)) items.push({ type: 'syllable', pair, t: r.int(2) });
   if (st.id === 'irkutsk') items.push({ type: 'syllable', pair: ['на', 'ня'], t: 1 });
   const words = pickWords(known, fresh, r, replay ? 8 : Math.max(4, Math.min(6, 21 - items.length)));
+  // las palabras de la lección se presentan antes de practicarlas (las que ya se enseñaron otro día no hace falta)
+  const news = words.filter((w) => !seen(w)).slice(0, 6);
+  if (news.length) items.push(card(news, 'abc'));
   const KINDS = [
     ['translit', 'meaning', 'translit', 'meaning', 'build', 'listen', 'build', 'meaning'],
     ['translit', 'meaning', 'build', 'translit', 'listen', 'dictation', 'meaning', 'build'],
     ['translit', 'meaning', 'build', 'listen', 'dictation', 'translit', 'meaning', 'dictation'],
   ][TIER];
-  items.push(...wordExercises(words, known, known, r, KINDS, { sorted: true }));
+  items.push(...wordExercises(words, known, known, r, KINDS, { sorted: true, can: (w) => seen(w) || news.includes(w) }));
   return items;
 }
 
@@ -190,10 +230,16 @@ function reviewLesson(idx, r) {
   const known = lettersUpTo(idx);
   const signs = r.shuffle(ABC().filter((w) => w.tags.includes('sign') && readable(w, known)));
   const all = ABC().filter((w) => !w.phrase && readable(w, known));
+  const isCog = (w) => w.tags.includes('cog');
+  // tres carteles internacionales, que se entienden al leerlos, y dos que no se parecen al español: esos se enseñan antes
+  const ask = r.shuffle([...signs.filter(isCog).slice(0, 3), ...signs.filter((w) => !isCog(w)).slice(0, 2)]);
+  const read = signs.filter((w) => !ask.includes(w)).slice(0, 3);
+  const news = ask.filter((w) => !isCog(w) && !seen(w));
   const items = [{ type: 'info', id: 'signs' }];
-  signs.slice(0, 5).forEach((w) => items.push(ex.wordMeaning(w, signs, r, true)));
-  signs.slice(5, 8).forEach((w) => items.push(ex.wordTranslit(w, known, all, r, true)));
-  const cog = r.shuffle(all.filter((w) => w.tags.includes('cog') && !signs.slice(0, 8).includes(w)));
+  if (news.length) items.push(card(news, 'signs'));
+  ask.forEach((w) => items.push({ ...ex.wordMeaning(w, signs, r, true), ...(isCog(w) && !seen(w) ? { guess: true } : {}) }));
+  read.forEach((w) => items.push(ex.wordTranslit(w, known, all, r, true)));
+  const cog = r.shuffle(all.filter((w) => isCog(w) && !ask.includes(w) && !read.includes(w)));
   cog.slice(0, 2).forEach((w) => items.push(ex.build(w, known, r, 'translit')));
   cog.slice(2, 4).forEach((w) => items.push(ex.listenWord(w, all, r)));
   return items;
@@ -209,13 +255,17 @@ function examLesson(idx, r, n, withPhon = false) {
   const items = [];
   focusL.slice(0, 3).forEach((L) => items.push(ex.letterSound(L, known, r)));
   focusL.slice(3, 5).forEach((L) => { if (!isSign(L)) items.push(ex.listenLetter(L, known, r)); });
-  const words = pickWords(known, focus, r, n - items.length - (withPhon ? 3 : 0));
-  items.push(...wordExercises(words, known, known, r, ['translit', 'meaning', 'build', 'translit', 'listen', 'dictation', 'meaning', 'translit']));
+  // entran un par de palabras ya enseñadas, para poder preguntar qué significan; de las demás solo se pide leerlas y escribirlas
+  const cand = pickWords(known, focus, r, 60);
+  const words = r.shuffle(uniq([...cand.filter(seen).slice(0, 3), ...cand]).slice(0, n - items.length - (withPhon ? 3 : 0)));
+  const KINDS = ['translit', 'meaning', 'build', 'translit', 'listen', 'dictation', 'meaning', 'translit'];
+  items.push(...wordExercises(seat(words, KINDS, seen), known, known, r, KINDS));
   if (withPhon) {
     const pv = r.shuffle(ABC().filter((w) => (w.tags.includes('pv') || w.tags.includes('pc')) && !w.phrase && w.suena !== w.lee));
     pv.slice(0, 2).forEach((w) => items.push(soundsLike(w, r)));
     const fr = r.shuffle(ABC().filter((w) => w.phrase));
-    items.push(ex.wordMeaning(fr[0], fr, r));
+    const known1 = fr.find(seen);
+    items.push(known1 ? ex.wordMeaning(known1, fr, r) : listenPhrase(fr[0], fr, r));
   }
   return r.shuffle(items);
 }
@@ -274,12 +324,20 @@ function phonConsonants(r) {
   take(pc, 2).forEach((w) => items.push(ex.listenWord(w, all, r)));
   return items;
 }
+const listenPhrase = (w, among, r) => ({ type: 'listen_word', w: w.id, opts: r.shuffle([w.id, ...r.sample(among.filter((o) => o.id !== w.id), 3).map((o) => o.id)]) });
 function phrasesLesson(r) {
   const fr = ABC().filter((w) => w.phrase);
   const first = ['привет', 'спасибо', 'пожалуйста', 'до свидания'].map((p) => findWord(p));
+  // ocho frases por visita: las cuatro imprescindibles y cuatro más, que cambian al repetir la estación
+  const groups = [first, r.shuffle(fr.filter((w) => !first.includes(w))).slice(0, 4)];
   const items = [{ type: 'info', id: 'phrases' }];
-  r.shuffle(fr).slice(0, 5).forEach((w) => items.push(ex.wordMeaning(w, fr, r)));
-  r.shuffle(fr).slice(0, 3).forEach((w) => items.push({ type: 'listen_word', w: w.id, opts: r.shuffle([w.id, ...r.sample(fr.filter((o) => o.id !== w.id), 3).map((o) => o.id)]) }));
+  for (const g of groups) {
+    const news = g.filter((w) => !seen(w));
+    if (news.length) items.push(card(news, 'phrases'));
+    r.shuffle(g).slice(0, 3).forEach((w) => items.push(ex.wordMeaning(w, fr, r)));
+  }
+  const mine = groups.flat();
+  r.shuffle(mine).slice(0, 3).forEach((w) => items.push(listenPhrase(w, mine, r)));
   first.filter((w) => w.suena !== w.lee).slice(0, 2).forEach((w) => items.push(soundsLike(w, r)));
   const known = lettersUpTo(STATIONS.length);
   ['да', 'нет', 'привет', 'пока'].map(findWord).slice(0, 2).forEach((w) => items.push(ex.build(w, known, r, 'listen')));
@@ -306,16 +364,25 @@ function a1Range(from, to) {
 // las opciones falsas salen solo de lo ya visto: hasta la lección A1_MAX
 let A1_MAX = A1_UNITS.length - 1;
 const ALL_A1 = () => a1Range(0, Math.min(A1_MAX, UL.length - 1));
-// opciones del mismo tipo (palabra con palabras, frase con frases): primero las de la misma lección
+// el vocabulario de las lecciones («términos», aunque tengan varias palabras: «до свида́ния», «ло́жная трево́га») frente a las frases
+let TERMS = null, TERMS_N = -1;
+function isTerm(w) {
+  const n = Object.keys(COURSE).length;
+  if (n !== TERMS_N) { TERMS = new Set(Object.values(COURSE).flatMap((U) => U.words.map((x) => x.id))); TERMS_N = n; }
+  return TERMS.has(w.id);
+}
+// opciones del mismo tipo (término con términos, frase con frases): primero las de la misma lección
 function a1Opts(w, near, r, n = 4) {
-  const same = (o) => o.id !== w.id && o.es !== w.es && !o.phrase === !w.phrase;
-  const far = w.phrase ? ALL_A1().sents : ALL_A1().words;
+  const t = isTerm(w);
+  const same = (o) => o.id !== w.id && o.es !== w.es && isTerm(o) === t;
+  const far = t ? ALL_A1().words : ALL_A1().sents;
   return r.shuffle(uniq([w.id, ...r.shuffle(near.filter(same)).map((o) => o.id), ...r.shuffle(far.filter(same)).map((o) => o.id)]).slice(0, n));
 }
 function a1Similar(w, near, r, n = 3) {
-  const far = w.phrase ? ALL_A1().sents : ALL_A1().words;
+  const t = isTerm(w);
+  const far = t ? ALL_A1().words : ALL_A1().sents;
   const score = (o) => { let k = -Math.abs(o.plain.length - w.plain.length) * 0.5; for (const c of o.letters) if (w.letters.has(c)) k += 0.6; return k + r.next() * 2; };
-  const c = uniqW([...near, ...far]).filter((o) => o.id !== w.id && !o.phrase === !w.phrase).sort((a, b) => score(b) - score(a));
+  const c = uniqW([...near, ...far]).filter((o) => o.id !== w.id && isTerm(o) === t).sort((a, b) => score(b) - score(a));
   return r.shuffle([w.id, ...c.slice(0, n).map((o) => o.id)]);
 }
 const GNAME = { m: 'masculino', f: 'femenino', n: 'neutro' };
@@ -329,9 +396,10 @@ export function genderTip(w, g) {
   return `<b class="cy">${src}</b> ${why}: ${GNAME[g]}, <b class="cy">${GPRON[g]}</b>.`;
 }
 const a1 = {
-  meaning: (w, near, r) => ({ type: 'word_meaning', w: w.id, opts: a1Opts(w, near, r), a1: true }),
-  esRu: (w, near, r) => ({ type: 'es_ru', w: w.id, opts: a1Opts(w, near, r) }),
-  listen: (w, near, r) => ({ type: 'listen_word', w: w.id, opts: a1Similar(w, near, r) }),
+  // long: se pinta como frase (lista) y no como palabra (rejilla)
+  meaning: (w, near, r) => ({ type: 'word_meaning', w: w.id, opts: a1Opts(w, near, r), a1: true, long: !isTerm(w) }),
+  esRu: (w, near, r) => ({ type: 'es_ru', w: w.id, opts: a1Opts(w, near, r), long: !isTerm(w) }),
+  listen: (w, near, r) => ({ type: 'listen_word', w: w.id, opts: a1Similar(w, near, r), long: !isTerm(w) }),
   pairs: (ws, r) => ({ type: 'wpairs', ws: r.shuffle(ws).slice(0, 5).map((w) => w.id) }),
   fill: (f, r) => ({ type: 'choice', kind: 'fill', w: f.w, text: f.text, opts: r.shuffle(f.opts), a: f.a, tip: f.tip }),
   gender: ({ w, g }) => ({ type: 'choice', kind: 'gender', w: w.id, opts: ['m', 'f', 'n'], a: g, tip: genderTip(w, g) }),
@@ -349,23 +417,26 @@ const byDue = (a, r) => a.slice().sort((x, y) => due(WORDS[y.w ?? y.id]) - due(W
 
 const canSpeak = () => S.set.speak !== false;
 const sayable = (w, max = 5) => { const n = sentenceTiles(w.src).length; return n >= 2 && n <= max; };
+const chunks = (a, max) => { const n = Math.ceil(a.length / max); return Array.from({ length: n }, (_, c) => a.slice(Math.round((c * a.length) / n), Math.round(((c + 1) * a.length) / n))); };
 function a1Lesson(st, r, replay) {
   const U = COURSE[st.id], ui = UL.indexOf(st.id);
   A1_MAX = ui;
-  const vocab = U.words.map((x) => WORDS[x.id]).filter((w) => !w.phrase);
+  // todo el vocabulario de la lección, también lo que tiene varias palabras («до свида́ния», «ло́жная трево́га»)
+  const vocab = U.words.map((x) => WORDS[x.id]);
+  const vcard = (ws) => ({ type: 'vocab', ws: ws.map((w) => w.id), gs: ws.map((w) => U.words.find((x) => x.id === w.id).g) });
   const items = [];
   if (!replay) {
     if (U.notes[0]) items.push({ type: 'note', u: st.id, n: 0 });
     // palabras nuevas en tandas de 5 o 6: se presentan y enseguida se practican
-    const nCh = Math.ceil(vocab.length / 6);
-    for (let c = 0; c < nCh; c++) {
-      const ch = vocab.slice(Math.round((c * vocab.length) / nCh), Math.round(((c + 1) * vocab.length) / nCh));
-      items.push({ type: 'vocab', ws: ch.map((w) => w.id), gs: ch.map((w) => U.words.find((x) => x.id === w.id).g) });
+    chunks(vocab, 6).forEach((ch, c) => {
+      items.push(vcard(ch));
       const [a, b] = r.shuffle(ch);
       items.push(a1.meaning(a, vocab, r));
       if (b && c < 2) items.push(a1.esRu(b, vocab, r));
-    }
+    });
   } else {
+    // al repetir no se vuelven a presentar… salvo las que nunca llegaron a salir en una tarjeta
+    chunks(vocab.filter((w) => !seen(w)), 6).forEach((ch) => items.push(vcard(ch)));
     const sm = r.shuffle(vocab).slice(0, 5);
     sm.slice(0, 3).forEach((w) => items.push(a1.meaning(w, vocab, r)));
     sm.slice(3).forEach((w) => items.push(a1.esRu(w, vocab, r)));
@@ -382,12 +453,25 @@ function a1Lesson(st, r, replay) {
     }
   }
   if (!replay) U.notes.slice(1).forEach((_, k) => items.push({ type: 'note', u: st.id, n: k + 1 }));
+  // las frases de la lección también se presentan antes de preguntarlas: en tandas, con una pregunta después de cada una
+  const sents = U.say.map((i) => WORDS[i]);
+  const phrases = uniqW([...sents, ...U.order.map((o) => WORDS[o.w])]);
+  const mixed = r.shuffle(sents);
+  if (!replay) {
+    chunks(phrases, 5).forEach((ch, c) => {
+      items.push(card(ch, 'phrases'));
+      const own = r.shuffle(ch.filter((w) => sents.includes(w)));
+      if (own[0]) items.push(c % 2 ? a1.listen(own[0], sents, r) : a1.meaning(own[0], sents, r));
+    });
+    if (phrases.length <= 5) items.push(a1.listen(mixed.find((w) => !items.some((it) => it.w === w.id && it.type === 'word_meaning')) || mixed[0], sents, r));
+  } else {
+    chunks(phrases.filter((w) => !seen(w)), 5).forEach((ch) => items.push(card(ch, 'phrases')));
+    items.push(a1.meaning(mixed[0], sents, r));
+    items.push(a1.listen(mixed[1] || mixed[0], sents, r));
+  }
   (replay ? r.shuffle(U.fill) : U.fill).slice(0, 4).forEach((f) => items.push(a1.fill(f, r)));
-  const sents = r.shuffle(U.say.map((i) => WORDS[i]));
-  items.push(a1.meaning(sents[0], sents, r));
-  items.push(a1.listen(sents[1] || sents[0], sents, r));
   // hablar: decir en voz alta un par de frases cortas
-  if (canSpeak()) sents.filter(sayable).slice(2, replay ? 3 : 4).forEach((w) => items.push(a1.speak(w)));
+  if (canSpeak()) mixed.filter(sayable).slice(2, replay ? 3 : 4).forEach((w) => items.push(a1.speak(w)));
   const ords = replay ? r.shuffle(U.order) : U.order;
   if (ords[0]) items.push(a1.order(ords[0], r, 'es'));
   if (ords[1]) items.push(a1.order(ords[1], r, 'listen'));
@@ -417,17 +501,22 @@ function a1Exam(st, idx, r, final) {
   const sec = (title) => final && items.push({ type: 'info', id: 'a1sec', title });
   if (final) items.push({ type: 'info', id: 'a1final', lvl });
   sec('Gramática y vocabulario');
-  r.shuffle(P.fills).slice(0, final ? 6 : 5).forEach((f) => items.push(a1.fill(f, r)));
-  r.shuffle(P.words).slice(0, 2).forEach((w) => items.push(a1.esRu(w, P.words, r)));
+  const fills = r.shuffle(P.fills), nFill = final ? 6 : 5;
+  fills.slice(0, nFill).forEach((f) => items.push(a1.fill(f, r)));
+  // solo entra lo que se ha enseñado en una tarjeta; lo demás se pide oírlo o completarlo (con la traducción delante)
+  r.shuffle(P.words.filter(seen)).slice(0, 2).forEach((w) => items.push(a1.esRu(w, P.words, r)));
   if (P.nouns.length) items.push(a1.gender(r.pick(P.nouns)));
   sec('Lectura');
-  r.shuffle(P.sents).slice(0, final ? 3 : 2).forEach((w) => items.push(a1.meaning(w, P.sents, r)));
+  const nRead = final ? 3 : 2;
+  const read = r.shuffle(P.sents.filter(seen)).slice(0, nRead);
+  read.forEach((w) => items.push(a1.meaning(w, P.sents, r)));
+  fills.slice(nFill, nFill + nRead - read.length).forEach((f) => items.push(a1.fill(f, r)));
   sec('Comprensión auditiva');
   r.shuffle(P.sents).slice(0, 2).forEach((w) => items.push(a1.listen(w, P.sents, r)));
   const dlg = r.shuffle(P.ids.filter((u) => COURSE[u].dialog));
   if (dlg[0]) items.push(a1.dialog(dlg[0]));
   sec('Escritura');
-  r.shuffle(P.orders).slice(0, final ? 3 : 2).forEach((o, i) => items.push(a1.order(o, r, i % 2 ? 'listen' : 'es')));
+  r.shuffle(P.orders).slice(0, final ? 3 : 2).forEach((o, i) => items.push(a1.order(o, r, i % 2 || !seen(WORDS[o.w]) ? 'listen' : 'es')));
   return final ? items : r.shuffle(items);
 }
 // lo aprendido en el segundo viaje, para el reto diario y el repaso
@@ -438,8 +527,11 @@ function a1Practice(r, n) {
   const P = a1Range(0, A1_MAX);
   const out = [];
   byDue(P.fills, r).slice(0, 2).forEach((f) => out.push(a1.fill(f, r)));
-  byDue(P.words, r).slice(0, 2).forEach((w, i) => out.push(i ? a1.esRu(w, P.words, r) : a1.meaning(w, P.words, r)));
-  byDue(P.sents, r).slice(0, 2).forEach((w, i) => out.push(i ? a1.listen(w, P.sents, r) : a1.meaning(w, P.sents, r)));
+  byDue(P.words.filter(seen), r).slice(0, 2).forEach((w, i) => out.push(i ? a1.esRu(w, P.words, r) : a1.meaning(w, P.words, r)));
+  const known1 = byDue(P.sents.filter(seen), r)[0];
+  if (known1) out.push(a1.meaning(known1, P.sents, r));
+  const hear = byDue(P.sents.filter((w) => w !== known1), r)[0];
+  if (hear) out.push(a1.listen(hear, P.sents, r));
   return out.slice(0, n);
 }
 
@@ -450,7 +542,7 @@ export function extraPlan(id, ids, { replay = false, title = '', sub = '' } = {}
   let items = [];
   UL = ids;
   try { items = a1Lesson({ id }, r, replay); } finally { UL = A1_UNITS; A1_MAX = A1_UNITS.length - 1; }
-  return { kind: 'extra', id, title, sub, items: items.filter(Boolean), lives: 0, mode: 'lesson', replay };
+  return { kind: 'extra', id, title, sub, items: enforce(items.filter(Boolean)), lives: 0, mode: 'lesson', replay };
 }
 // una llamada simulada: primero la escuchas entera; luego te toca hacer de operador (elegir qué dices y decirlo)
 export function callPlan(call, calls) {
@@ -488,7 +580,7 @@ export function stationPlan(id, { replay = false, seed } = {}) {
     default: items = [];
   }
   NOPT = 4; TIER = 2;
-  return { kind: 'station', id, idx, title: st.title, items: items.filter(Boolean), lives, mode, replay };
+  return { kind: 'station', id, idx, title: st.title, items: enforce(items.filter(Boolean)), lives, mode, replay };
 }
 
 // letras que el jugador ya maneja (si no ha empezado, las de Moscú)
@@ -504,11 +596,14 @@ export function dailyPlan() {
   const items = [];
   Ls.filter((L) => !isSign(L)).slice(0, 3).forEach((L) => items.push(ex.letterSound(L, known, r)));
   Ls.filter((L) => !isSign(L)).slice(3, 5).forEach((L) => items.push(ex.listenLetter(L, known, r)));
-  words.slice(0, 7).forEach((w, i) => items.push(i % 3 === 0 ? ex.wordMeaning(w, words, r) : i % 3 === 1 ? ex.wordTranslit(w, known, words, r) : ex.listenWord(w, words, r)));
+  // el significado, solo de palabras ya enseñadas; leer y oír, de cualquiera que ya se pueda leer
+  const mean = words.filter(seen).slice(0, 3);
+  mean.forEach((w) => items.push(ex.wordMeaning(w, words, r)));
+  words.filter((w) => !mean.includes(w)).slice(0, 7 - mean.length).forEach((w, i) => items.push(i % 2 ? ex.listenWord(w, words, r) : ex.wordTranslit(w, known, words, r)));
   // si ya vas por el segundo viaje, la mitad del reto es ruso A1
   const ru1 = a1Practice(r, 6);
   const mix = ru1.length ? [...r.shuffle(items).slice(0, 12 - ru1.length), ...ru1] : items;
-  return { kind: 'daily', id: 'daily', title: 'Reto del día', items: r.shuffle(mix).slice(0, 12), lives: 0, mode: 'daily', time: 90 };
+  return { kind: 'daily', id: 'daily', title: 'Reto del día', items: enforce(r.shuffle(mix).slice(0, 12)), lives: 0, mode: 'daily', time: 90 };
 }
 
 // repaso: lo que menos dominas o hace más que no ves
@@ -516,21 +611,38 @@ export function reviewPlan() {
   const r = new Rng();
   const known = poolLetters();
   const Ls = [...known].map((u) => LETTER[u]).sort((a, b) => dueScore(S.L[b.u]) - dueScore(S.L[a.u]));
-  const words = ABC().filter((w) => !w.phrase && readable(w, known)).sort((a, b) => dueScore(S.W[b.plain.toLowerCase()]) - dueScore(S.W[a.plain.toLowerCase()]) + (r.next() - 0.5));
+  // se repasa lo que ya ha salido alguna vez (lo nuevo llega con las estaciones), y lo que más lo pide, primero
+  const byNeed = (a) => a.sort((x, y) => dueScore(S.W[y.plain.toLowerCase()]) - dueScore(S.W[x.plain.toLowerCase()]) + (r.next() - 0.5));
+  const readableW = ABC().filter((w) => !w.phrase && readable(w, known));
+  const met = byNeed(readableW.filter((w) => seen(w) || S.W[w.plain.toLowerCase()]));
+  const words = [...met, ...r.shuffle(readableW.filter((w) => !met.includes(w)))].slice(0, 6);
   const items = [];
   Ls.slice(0, 4).forEach((L) => items.push(ex.letterSound(L, known, r)));
   Ls.filter((L) => !isSign(L)).slice(0, 2).forEach((L) => items.push(ex.listenLetter(L, known, r)));
   items.push(ex.trace(Ls[0], [r.pick(['u', 'l'])]));
-  items.push(...wordExercises(words.slice(0, 6), known, known, r, ['translit', 'build', 'meaning', 'listen', 'dictation', 'translit']));
   const ru1 = a1Practice(r, 6);
-  const mix = ru1.length ? [...r.shuffle(items).slice(0, 7), ...ru1] : items;
-  return { kind: 'review', id: 'review', title: 'Repaso inteligente', items: r.shuffle(mix), lives: 0, mode: 'lesson' };
+  const lettersPart = ru1.length ? r.shuffle(items).slice(0, 4) : items;
+  // palabras que has leído pero que nadie te había presentado: van primero en una tarjeta, y entonces sí se preguntan
+  const news = words.filter((w) => !seen(w)).slice(0, 4);
+  const KINDS = ['translit', 'build', 'meaning', 'listen', 'dictation', 'translit'];
+  const can = (w) => seen(w) || news.includes(w);
+  const wordPart = wordExercises(seat(words, KINDS, can), known, known, r, KINDS, { can }).slice(0, ru1.length ? 3 : 6);
+  const shownNow = news.filter((w) => wordPart.some((it) => it.w === w.id));
+  const all = [...(shownNow.length ? [card(shownNow, 'catchup')] : []), ...lettersPart, ...wordPart, ...ru1];
+  return { kind: 'review', id: 'review', title: 'Repaso inteligente', items: enforce(cardsFirst(all, r)), lives: 0, mode: 'lesson' };
+}
+
+// «Frases contrarreloj»: las frases para montar de las lecciones hechas que ya se han presentado en una tarjeta
+export function sentencePool() {
+  return A1_UNITS.filter((u) => done(u)).flatMap((u) => COURSE[u].order).filter((o) => seen(WORDS[o.w]));
 }
 
 // preguntas sueltas para el minijuego «Exprés»
 export function quickQuestion(r, known = poolLetters()) {
   const words = ABC().filter((w) => !w.phrase && readable(w, known));
-  const w = r.pick(words);
-  return r.next() < 0.55 ? ex.wordTranslit(w, known, words, r) : ex.wordMeaning(w, words, r);
+  // el significado, solo de palabras ya enseñadas; si aún no hay bastantes, todo es leer
+  const taughtW = words.filter(seen);
+  if (taughtW.length >= 4 && r.next() < 0.45) return ex.wordMeaning(r.pick(taughtW), words, r);
+  return ex.wordTranslit(r.pick(words), known, words, r);
 }
 export { poolLetters, SECTIONS };

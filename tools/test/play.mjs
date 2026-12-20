@@ -6,10 +6,13 @@
 //   escenarios: screens, lesson:<estación>, daily, games, converter (por defecto: screens lesson:moskva lesson:vladimir)
 // Variables: BASE (http://localhost:8091/), OUT (carpeta de capturas, por defecto tools/test/out),
 //            EMOJI_FONT (ruta a NotoColorEmoji.ttf si el sistema no tiene emojis, solo para las capturas),
-//            MOTION=reduce (como un móvil con «reducir movimiento»), FX=off (con los efectos apagados en el perfil)
+//            MOTION=reduce (como un móvil con «reducir movimiento»), FX=off (con los efectos apagados en el perfil),
+//            LEGACY=1 (partida guardada con una versión anterior a la 1.02, sin el registro de lo ya enseñado)
 import { playwright } from './pw.mjs';
 import { mkdirSync, readFileSync, existsSync } from 'node:fs';
 import { STATIONS } from '../../js/data/route.js';
+import { WORDS } from '../../js/data/words.js';
+import { COURSE } from '../../js/data/course.js';
 
 const BASE = process.env.BASE || 'http://localhost:8091/';
 const OUT = process.env.OUT || new URL('./out/', import.meta.url).pathname;
@@ -64,6 +67,16 @@ async function newPage(view, state) {
   return { ctx, page };
 }
 const shot = async (page, name, full = false) => { await page.waitForTimeout(250); await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: full }); };
+
+// lo que un jugador de esta versión llevaría ya presentado en tarjetas al llegar a la estación número k
+function seenUpTo(k) {
+  if (process.env.LEGACY) return undefined;
+  const seen = {}, mark = (w) => { seen[w.plain.toLowerCase()] = 1; };
+  const known = new Set(STATIONS.slice(0, k).flatMap((s) => s.learn || []));
+  for (const w of WORDS) if (!w.tags.includes('a1') && !w.phrase && [...w.letters].every((c) => known.has(c))) mark(w);
+  for (const s of STATIONS.slice(0, k)) if (s.type === 'a1') for (const id of [...COURSE[s.id].words.map((x) => x.id), ...COURSE[s.id].say, ...COURSE[s.id].order.map((o) => o.w)]) mark(WORDS[id]);
+  return seen;
+}
 
 // responde bien al ejercicio que haya en pantalla
 async function solve(page) {
@@ -152,7 +165,8 @@ async function playLesson(page, view, hash, tag) {
   const seen = [];
   for (let n = 0; n < 60; n++) {
     if (await page.locator('.results').count()) break;
-    const type = await page.$eval('.ex-slide', (e) => e.dataset.type).catch(() => null);
+    // cada variante de un ejercicio tiene su captura: tarjeta de palabras o de frases, pregunta de palabra o de frase…
+    const type = await page.$eval('.ex-slide', (e) => { const it = e.__it || {}; return e.dataset.type + (it.kind ? '-' + it.kind : '') + (it.long ? '-frase' : '') + (it.guess ? '-cartel' : ''); }).catch(() => null);
     if (!type) { await page.waitForTimeout(200); continue; }
     if (!seen.includes(type)) await shot(page, `${view}-${tag}-${String(n).padStart(2, '0')}-${type}`);
     const daily = hash === '#/reto';
@@ -202,6 +216,7 @@ for (const view of runViews) {
       const k = order.indexOf(id);
       state.st = {};
       order.slice(0, k).forEach((s) => (state.st[s] = { stars: 3, plays: 1 }));
+      state.seen = seenUpTo(k);
       const { ctx, page } = await newPage(view, state);
       const r = await playLesson(page, view, '#/leccion/' + id, id);
       console.log(`${view} ${id}: ${r.seen.join(', ')}\n   → ${r.res}`);
@@ -223,6 +238,7 @@ for (const view of runViews) {
       const [kind, id] = sc.split(':'), order = STATIONS.map((x) => x.id), k = order.indexOf(id);
       const state = JSON.parse(JSON.stringify(MID));
       state.st = {}; order.slice(0, k).forEach((s) => (state.st[s] = { stars: 3, plays: 1 }));
+      state.seen = seenUpTo(k);
       const { ctx, page } = await newPage(view, state);
       const r = await playLesson(page, view, kind === 'daily' ? '#/reto' : '#/repaso', kind + '-' + id);
       console.log(`${view} ${sc}: ${r.seen.join(', ')}\n   → ${r.res}`);
@@ -250,6 +266,14 @@ for (const view of runViews) {
       // los juegos nuevos: se juega un rato a cada uno, acertando y fallando
       const state = JSON.parse(JSON.stringify(MID));
       STATIONS.slice(0, STATIONS.findIndex((x) => x.id === 'kostroma')).forEach((s) => (state.st[s.id] = { stars: 3, plays: 1 }));
+      // «Frases contrarreloj» sin frases enseñadas (partida de una versión anterior): explica por qué no se puede jugar aún
+      {
+        const { ctx, page } = await newPage(view, state);
+        await page.goto(BASE + '#/juego/frases'); await page.waitForSelector('.g-wait'); await shot(page, `${view}-g2-09-frases-espera`);
+        await ctx.close();
+      }
+      state.seen = seenUpTo(STATIONS.findIndex((x) => x.id === 'kostroma'));
+      if (!state.seen) { console.log(`${view} games2: partida antigua, solo la pantalla de espera`); continue; }
       const { ctx, page } = await newPage(view, state);
       await page.goto(BASE + '#/juegos'); await page.waitForSelector('.games'); await shot(page, `${view}-g2-00-juegos`, true);
       await page.goto(BASE + '#/juego/oido'); await page.waitForSelector('.ear-opt'); await page.waitForTimeout(500); await shot(page, `${view}-g2-01-oido`);

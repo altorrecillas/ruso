@@ -47,7 +47,7 @@ const units = [
     order: `
       Вы говори'те по-испа'нски? | говорю' по-ру'сски
       Говори'те ме'дленнее, пожа'луйста. | гро'мче слу'шаю | Пожа'луйста, говори'те ме'дленнее.
-      Я пло'хо говорю' по-ру'сски. | хорошо' говори'те | Я говорю' по-ру'сски пло'хо.`,
+      Я пло'хо говорю' по-ру'сски. | гро'мче говори'те | Я говорю' по-ру'сски пло'хо.`,
     notes: [
       { t: 'Cómo contestan los rusos al teléfono', p: `<p>Al descolgar, un ruso no dice su nombre ni «buenos días». Oirás una de estas palabras y nada más: te toca a ti presentarte enseguida.</p>
         <div class="chips">{Алло'.|¿diga?}{Слу'шаю.|dígame}{Да.|sí}{Кто говори'т?|¿quién habla?}</div>

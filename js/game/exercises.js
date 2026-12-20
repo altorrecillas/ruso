@@ -10,6 +10,7 @@ import { Tracer } from './trace.js';
 import { traced, track, S } from '../core/store.js';
 import { sfx, say, stopVoice } from '../core/audio.js';
 import { burstAt } from '../core/fx.js';
+import { markSeen } from './taught.js';
 
 const W = (id) => WORDS[id];
 const Lkey = (u) => `L_${LETTER[u].i}`;
@@ -76,8 +77,9 @@ const INFO = {
   a1final: (it) => `${title(LEVELS[it.lvl]?.final || 'Examen final', `Con las partes del examen oficial de ruso para extranjeros (ТРКИ / TORFL): gramática y vocabulario, lectura, comprensión auditiva y escritura. ${it.lvl === 'a2' ? 'Entra todo el tercer viaje: los seis casos, el aspecto y los verbos de movimiento.' : 'Entra todo el segundo viaje.'} Tienes 3 vidas.`)}
     <p class="ex-p">Este juego no da el título oficial: el certificado solo lo dan los centros autorizados del ТРКИ. Pero si apruebas aquí, conoces la gramática y las situaciones de su temario de nivel ${it.lvl || 'A1'}.</p>`,
   a1sec: (it) => `${title(esc(it.title), 'Sección del examen')}`,
-  phrases: () => `${title('Frases para el viaje', 'Las primeras que vas a necesitar. Tócalas para oírlas: fíjate en cómo suenan de verdad.')}
-    <div class="chips col">${["приве'т", "спаси'бо", "пожа'луйста", "до свида'ния"].map((s) => { const w = findWord(s); return `<button class="pchip wide" data-say="${w.key}"><span class="cy" lang="ru">${ru(w.src)}</span><i>${esc(w.es)}</i><b>${esc(w.suena)}</b></button>`; }).join('')}</div>`,
+  phrases: () => `${title('Frases para el viaje', 'Las primeras que vas a necesitar: saludar, dar las gracias y despedirte.')}
+    <div class="chips">${chip("спаси'бо")}${chip("пожа'луйста")}</div>
+    <p class="ex-p">Primero te las presento, de cuatro en cuatro; después te pregunto qué significan. Fíjate en que no suenan como se escriben: la <b class="cy">О</b> sin acento se dice casi «a».</p>`,
 };
 
 const SIGN_TEXT = { soft: 'Ablanda la consonante de antes', hard: 'Separa la consonante de la vocal', i: 'Suena como una «i»', b: 'Suena como una «b»' };
@@ -222,10 +224,12 @@ export const EX = {
   word_meaning(it, api) {
     const w = W(it.w);
     const shown = it.sign ? esc(plain(w.src).toUpperCase()) : ru(w.src);
-    const ex = h(`<div class="ex">${title(w.phrase ? '¿Qué quiere decir?' : '¿Qué significa?')}<div class="word-hero ${it.sign ? 'sign' : ''} ${w.phrase ? 'phrase' : ''}" lang="ru">${shown}</div></div>`);
+    const long = it.long ?? w.phrase;
+    // los carteles internacionales no se han enseñado: se adivinan leyéndolos, y se avisa
+    const ex = h(`<div class="ex">${title(long ? '¿Qué quiere decir?' : '¿Qué significa?', it.guess ? 'Léelo en voz alta: se parece al español.' : '')}<div class="word-hero ${it.sign ? 'sign' : ''} ${w.phrase ? 'phrase' : ''}" lang="ru">${shown}</div></div>`);
     ex.append(choices(api, it.opts, {
-      cls: w.phrase ? 'list' : 'grid meanings',
-      render: (id) => (w.phrase ? `<span>${esc(W(id).es)}</span>` : `${W(id).emoji ? `<span class="emo">${W(id).emoji}</span>` : ''}<span>${esc(W(id).es)}</span>`),
+      cls: long ? 'list' : 'grid meanings',
+      render: (id) => (long ? `<span>${esc(W(id).es)}</span>` : `${W(id).emoji ? `<span class="emo">${W(id).emoji}</span>` : ''}<span>${esc(W(id).es)}</span>`),
       isRight: (id) => id === w.id,
       onAnswer: (ok) => { api.answer(ok, { w: w.id, card: w }); api.say(w.key, 200); },
     }));
@@ -234,9 +238,10 @@ export const EX = {
 
   listen_word(it, api) {
     const w = W(it.w);
-    const ex = h(`<div class="ex">${title(w.phrase ? '¿Qué frase oyes?' : '¿Qué palabra oyes?')}<div class="listen-row">${sayBtn(w.key, 'huge')}${slowBtn(w.key)}</div></div>`);
+    const long = it.long ?? w.phrase;
+    const ex = h(`<div class="ex">${title(long ? '¿Qué frase oyes?' : '¿Qué palabra oyes?')}<div class="listen-row">${sayBtn(w.key, 'huge')}${slowBtn(w.key)}</div></div>`);
     ex.append(choices(api, it.opts, {
-      cls: w.phrase ? 'list' : 'grid words', render: (id) => `<span class="cy" lang="ru">${ru(W(id).src)}</span>`, isRight: (id) => id === w.id,
+      cls: long ? 'list' : 'grid words', render: (id) => `<span class="cy" lang="ru">${ru(W(id).src)}</span>`, isRight: (id) => id === w.id,
       onAnswer: (ok) => api.answer(ok, { w: w.id, card: w }),
     }));
     api.body.append(ex);
@@ -348,17 +353,27 @@ export const EX = {
     api.done();
   },
 
+  // tarjeta de presentación: lo que sale aquí queda apuntado como enseñado, y solo entonces se puede preguntar
   vocab(it, api) {
     const cards = it.ws.map((id, i) => wordCard(W(id), { g: it.gs?.[i] })).join('');
-    api.body.append(h(`<div class="ex ex-vocab">${title('Palabras nuevas', 'Tócalas para oírlas y repítelas en voz alta.')}<div class="vlist">${cards}</div></div>`));
+    const one = it.ws.length === 1;
+    const [t, sub] = {
+      abc: [one ? 'Una palabra con tus letras' : 'Palabras con tus letras', 'Ya sabes leerlas. Tócalas para oírlas y fíjate en lo que significan: te las voy a preguntar.'],
+      signs: [one ? 'Un cartel que no se parece al español' : 'Carteles que no se parecen al español', 'Estos hay que aprenderlos. Tócalos para oírlos.'],
+      phrases: [one ? 'Frase nueva' : 'Frases nuevas', 'Tócalas para oírlas y repítelas en voz alta.'],
+      catchup: ['Antes de seguir', one ? 'Esta todavía no te la había enseñado. Tócala para oírla.' : 'Estas todavía no te las había enseñado. Tócalas para oírlas.'],
+    }[it.kind] || [one ? 'Palabra nueva' : 'Palabras nuevas', 'Tócalas para oírlas y repítelas en voz alta.'];
+    api.body.append(h(`<div class="ex ex-vocab">${title(t, sub)}<div class="vlist">${cards}</div></div>`));
+    markSeen(it.ws);
     api.done();
   },
 
   es_ru(it, api) {
     const w = W(it.w);
-    const ex = h(`<div class="ex">${title('¿Cómo se dice en ruso?')}<div class="es-hero">${w.emoji && !w.phrase ? `<span class="emo">${w.emoji}</span>` : ''}<span>${esc(w.es)}</span></div></div>`);
+    const long = it.long ?? w.phrase;
+    const ex = h(`<div class="ex">${title('¿Cómo se dice en ruso?')}<div class="es-hero">${w.emoji && !long ? `<span class="emo">${w.emoji}</span>` : ''}<span>${esc(w.es)}</span></div></div>`);
     ex.append(choices(api, it.opts, {
-      cls: w.phrase ? 'list' : 'grid words', render: (id) => `<span class="cy" lang="ru">${ru(W(id).src)}</span>`, isRight: (id) => id === w.id,
+      cls: long ? 'list' : 'grid words', render: (id) => `<span class="cy" lang="ru">${ru(W(id).src)}</span>`, isRight: (id) => id === w.id,
       onAnswer: (ok) => { api.answer(ok, { w: w.id, card: w }); api.say(w.key, 200); },
     }));
     api.body.append(ex);

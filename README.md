@@ -11,10 +11,13 @@ Es un viaje en tren en tres etapas. Cada parada es una lección corta de 3 a 6 m
 1. **Primer viaje: el alfabeto (Transiberiano, de Moscú a Vladivostok).** 18 paradas.
    - **Letras.** Empieza por las letras «amigas», las que se escriben y suenan como en español (А, О, К, М, Т). Siguen las «traidoras», que parecen latinas pero suenan distinto (Р = r, Н = n, В = v, С = s, Х = j…), y acaba con las nuevas (Ж, Ш, Щ, Ы, Ь…).
    - **Ejercicios.** Oír, reconocer, trazar con el dedo, emparejar, leer palabras reales (cognados como ма́ма, такси́ o ба́нк) y escribirlas.
+   - **Palabras.** Cada parada presenta unas pocas palabras hechas con las letras que ya conoces, en una tarjeta con su significado y su audio, y después las practica.
    - **Pronunciación.** La vocal acentuada, la О sin acento que suena А y las consonantes que cambian.
    - **Controles.** Tres controles de billetes (exámenes con 3 vidas) y un examen final en Vladivostok, que sirve también de **prueba de nivel**: si lo apruebas, das el alfabeto por sabido.
 2. **Segundo viaje: ruso A1, primera parte (Anillo de Oro y San Petersburgo).** 14 paradas: 11 lecciones, 2 controles y un examen final.
 3. **Tercer viaje: A1 completo y camino del A2 (Volga abajo hasta el mar Negro).** 15 paradas: 12 lecciones, 2 controles y el examen final de Sochi. Aquí están los seis casos, el aspecto del verbo y los verbos de movimiento.
+
+**Regla de la casa: no se pregunta nada que no se haya enseñado antes.** Cada palabra y cada frase sale primero en una tarjeta de presentación (ruso, cómo se lee, cómo suena, qué significa y su audio) y solo después se pregunta. El juego apunta qué tarjetas has visto: en los controles, el reto del día, el repaso y los juegos, lo que aún no se te ha presentado se pide leerlo u oírlo, pero no se pregunta qué significa. La única excepción son los carteles internacionales de Tiumén (МЕТРО, ТАКСИ, БАНК), que se adivinan leyéndolos en voz alta, y se avisa.
 
 Cada lección de ruso tiene:
 
@@ -117,6 +120,7 @@ Los ejercicios de hablar usan el reconocimiento de voz del navegador. En Chrome 
   - `route.js`: paradas, niveles, rangos y sellos.
 - `js/game/`
   - `build.js`: qué ejercicios lleva cada lección y en qué orden.
+  - `taught.js`: qué se le ha presentado ya al jugador en una tarjeta (lo que se puede preguntar).
   - `exercises.js`: cómo se dibuja y corrige cada ejercicio (también hablar, diálogos y llamadas).
   - `lesson.js`: el motor de la lección y la pantalla de resultados.
   - `trace.js`: escribir con el dedo.
@@ -126,6 +130,7 @@ Los ejercicios de hablar usan el reconocimiento de voz del navegador. En Chrome 
   - `fx.js`: efectos gráficos con WebGL (cielo con aurora, botones con shader, partículas). Se apagan solos sin WebGL o con «reducir movimiento», y a mano en los ajustes.
   - `store.js`: progreso, repetición espaciada, logros. `audio.js`: audio.
 - **Comprobar el contenido:** `node tools/check_course.mjs` (el curso) y `node tools/check_course.mjs alarm` (la central). Revisan acentos, letras latinas coladas, mínimos por lección y el formato de los diálogos.
+- **Comprobar que nada se pregunta sin enseñarlo:** `node tools/check_taught.mjs` juega sin pantalla todo el juego (estaciones, controles, central, reto, repaso y juegos) con cuatro tipos de jugador (nuevo, solo la central, el que entra por la prueba de nivel y una partida guardada con una versión anterior) y coteja cada pregunta con las tarjetas vistas hasta ese momento. También comprueba que todo el vocabulario y todas las frases de cada lección salen en alguna tarjeta.
 - **Comprobar los acentos:** `python3 tools/check_stress.py <carpeta con los modelos>` coteja cada acento marcado con el diccionario del sintetizador (dos millones de formas). Así apareció un acento mal puesto de la primera versión.
 - **Audios:** ver «Las voces». Al cambiar o añadir texto:
   - `node tools/export_speech.mjs` escribe `tools/speech.json`.
@@ -167,6 +172,13 @@ Para cambiar una voz basta con tocar el reparto (`REPARTO`) al principio de `too
 
 La versión sale en pequeño abajo a la derecha de todas las pantallas. Está en `js/version.js` y cada mejora la sube una centésima: así se ve de un vistazo si el móvil o la app instalada ya tienen la última.
 
+- **v1.02** (19/12/2026): primero se enseña y después se pregunta.
+  - **El fallo.** El juego preguntaba «¿Qué significa?» de palabras que solo había dejado leer (ток, «corriente eléctrica», en la primera estación) y de frases que no había presentado.
+  - **Primer viaje.** Cada estación de letras presenta sus palabras en una tarjeta, «Palabras con tus letras», antes de practicarlas. En Tiumén, los carteles que no se parecen al español (КАССА, ВХОД, АПТЕКА) se enseñan antes; en Jabárovsk, las frases se presentan de cuatro en cuatro.
+  - **Curso de ruso y central de alarmas.** Las frases de cada lección salen en tarjetas de «Frases nuevas» antes de preguntarlas, y las tarjetas de vocabulario incluyen ya los términos de varias palabras (до свида́ния, ло́жная трево́га, ско́рая по́мощь), que antes no se presentaban.
+  - **Controles, reto del día, repaso, «Exprés» y «Frases contrarreloj»** solo preguntan el significado de lo que ya has visto en una tarjeta. Si empezaste con una versión anterior, al repetir una lección o al repasar te presenta primero lo que te faltaba («Antes de seguir»).
+  - **Contenido:** en la primera lección de ruso, las opciones falsas ya solo usan palabras de esa lección; «вот» se enseña en Pereslavl, y dos huecos que usaban palabras aún no vistas se han cambiado. 1.986 clips de audio.
+  - **Comprobación nueva:** `tools/check_taught.mjs` juega el juego entero sin pantalla y confirma que nada se pregunta sin haberlo enseñado antes.
 - **v1.01** (19/12/2026): hablar, entender y jugar con lo aprendido.
   - **Tercer viaje.** 15 paradas nuevas, de Cheboksary a Sochi: plural, los seis casos, verbos de movimiento, aspecto, los dos futuros y verbos con -ся. Con él se completa la gramática del A1 oficial.
   - **Hablar y entender.** Ejercicios de decir frases en voz alta con el micrófono y una conversación a dos voces en cada lección de ruso (23 conversaciones).

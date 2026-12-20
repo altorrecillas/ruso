@@ -12,7 +12,7 @@ const SHELL = [
   './js/main.js', './js/version.js', './js/core/text.js', './js/core/store.js', './js/core/rng.js', './js/core/audio.js', './js/core/ui.js', './js/core/fx.js',
   './js/data/letters.js', './js/data/words.js', './js/data/course.js', './js/data/course_a2.js', './js/data/dialogs_a1.js', './js/data/course_alarm.js', './js/data/extras.js', './js/data/pairs.js',
   './js/data/route.js', './js/data/strokes.js', './js/data/praise.js',
-  './js/game/build.js', './js/game/exercises.js', './js/game/lesson.js', './js/game/trace.js',
+  './js/game/build.js', './js/game/exercises.js', './js/game/lesson.js', './js/game/trace.js', './js/game/taught.js',
   './js/screens/home.js', './js/screens/alphabet.js', './js/screens/converter.js', './js/screens/games.js', './js/screens/profile.js',
   './js/screens/arcade.js', './js/screens/arcade2.js', './js/screens/alarm.js', './js/screens/scene.js',
   './assets/fonts/unbounded.woff2', './assets/fonts/golos.woff2', './assets/fonts/marck-script.ttf',
